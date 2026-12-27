@@ -1,0 +1,54 @@
+[workspace]
+resolver = "2"
+members = [
+    "crates/gateway-core",
+    "crates/gateway-providers",
+    "crates/gateway-storage",
+    "crates/gateway-auth",
+    "crates/gateway-mcp",
+    "crates/gateway-a2a",
+    "crates/gateway-proxy",
+    "crates/gateway-server",
+]
+
+[workspace.package]
+version = "0.1.0"
+edition = "2024"
+license = "MIT"
+
+[workspace.dependencies]
+aes-gcm = "0.10"
+anyhow = "1"
+async-stream = "0.3"
+async-trait = "0.1"
+axum = "0.8"
+base64 = "0.22"
+bytes = "1"
+chrono = { version = "0.4", default-features = false, features = ["clock", "serde", "std"] }
+dotenvy = "0.15"
+futures-core = "0.3"
+futures-util = "0.3"
+http = "1"
+http-body-util = "0.1"
+rand = "0.8"
+reqwest = { version = "0.12", default-features = false, features = ["json", "stream", "rustls-tls"] }
+serde = { version = "1", features = ["derive"] }
+serde_json = "1"
+sha2 = "0.10"
+sqlx = { version = "0.8", default-features = false, features = ["runtime-tokio", "tls-rustls-ring", "sqlite", "mysql", "postgres", "any", "migrate", "macros"] }
+subtle = "2"
+thiserror = "2"
+tokio = { version = "1", features = ["macros", "rt-multi-thread", "net", "signal", "sync", "time"] }
+tower = { version = "0.5", features = ["util"] }
+tower-http = { version = "0.6", features = ["cors", "request-id", "trace", "util"] }
+tracing = "0.1"
+tracing-subscriber = { version = "0.3", features = ["env-filter", "fmt", "json"] }
+url = "2"
+utoipa = { version = "5.4", features = ["axum_extras"] }
+uuid = { version = "1", features = ["v4"] }
+wiremock = "0.6"
+
+[profile.release]
+lto = "thin"
+codegen-units = 1
+strip = true

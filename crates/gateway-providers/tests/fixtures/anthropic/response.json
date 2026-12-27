@@ -1,0 +1,22 @@
+{
+  "id": "msg_fixture",
+  "type": "message",
+  "role": "assistant",
+  "model": "claude-fixture",
+  "content": [
+    {
+      "type": "text",
+      "text": "Hello from "
+    },
+    {
+      "type": "text",
+      "text": "Anthropic fixture"
+    }
+  ],
+  "stop_reason": "end_turn",
+  "stop_sequence": null,
+  "usage": {
+    "input_tokens": 11,
+    "output_tokens": 6
+  }
+}

@@ -1,0 +1,12 @@
+[package]
+name = "gateway-auth"
+version.workspace = true
+edition.workspace = true
+license.workspace = true
+
+[dependencies]
+base64.workspace = true
+http.workspace = true
+rand.workspace = true
+sha2.workspace = true
+subtle.workspace = true

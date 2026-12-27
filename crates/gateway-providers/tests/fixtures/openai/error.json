@@ -1,0 +1,7 @@
+{
+  "error": {
+    "message": "upstream-internal-secret-should-not-leak",
+    "type": "server_error",
+    "code": "internal"
+  }
+}

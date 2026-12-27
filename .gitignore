@@ -1,0 +1,23 @@
+# Rust
+/target
+
+# Local runtime data and secrets
+/data
+.env
+.env.*
+!.env.example
+
+# Frontend
+frontend/node_modules
+frontend/dist
+frontend/.vite
+frontend/*.local
+frontend/src/enterprise
+
+# Enterprise edition (kept out of the community repository)
+/enterprise
+
+# Logs and editor/OS noise
+*.log
+.DS_Store
+Thumbs.db

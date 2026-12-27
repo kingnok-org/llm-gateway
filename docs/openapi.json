@@ -1,0 +1,4089 @@
+{
+  "openapi": "3.1.0",
+  "info": {
+    "title": "AI Gateway API",
+    "description": "Self-hosted OpenAI-compatible AI gateway. `/api/v1/*` is protected by the admin bearer token when GATEWAY_ADMIN_TOKEN is set; `/v1/*` requires an independent API key generated for an organization, user, or application.",
+    "license": {
+      "name": "MIT",
+      "identifier": "MIT"
+    },
+    "version": "0.1.0"
+  },
+  "paths": {
+    "/.well-known/agent.json": {
+      "get": {
+        "tags": [
+          "a2a"
+        ],
+        "summary": "Serve the central registry's own A2A agent card. Mounted at\n`/.well-known/agent.json`, `/a2a/agent.json` and `/agent.json`.",
+        "operationId": "registry_agent_card",
+        "responses": {
+          "200": {
+            "description": "Central registry agent card",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/AgentCard"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/a2a/agents": {
+      "get": {
+        "tags": [
+          "a2a"
+        ],
+        "summary": "List all registered agent cards in the Google A2A demo `{ agents: [...] }`\nenvelope used by `/a2a/agents`.",
+        "operationId": "list_a2a_agents_compat",
+        "responses": {
+          "200": {
+            "description": "Registered agent cards envelope",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/A2aAgentsResponse"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/a2a/health": {
+      "get": {
+        "tags": [
+          "a2a"
+        ],
+        "summary": "Health probe for the A2A compatibility surface.",
+        "operationId": "a2a_health",
+        "responses": {
+          "200": {
+            "description": "Registry is alive",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/A2aHealthResponse"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/a2a/metadata": {
+      "get": {
+        "tags": [
+          "a2a"
+        ],
+        "summary": "Metadata advertised by the A2A compatibility surface.",
+        "operationId": "a2a_metadata",
+        "responses": {
+          "200": {
+            "description": "Registry metadata",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/A2aMetadataResponse"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/v1/a2a/agents": {
+      "get": {
+        "tags": [
+          "a2a"
+        ],
+        "summary": "Admin view of all registered A2A agents with heartbeat and online state.",
+        "operationId": "list_a2a_agents",
+        "responses": {
+          "200": {
+            "description": "Registered A2A agents",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/A2aAgentListResponse"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "Missing or invalid admin token",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorEnvelope"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/v1/a2a/agents/{url}": {
+      "get": {
+        "tags": [
+          "a2a"
+        ],
+        "summary": "Admin detail view of one registered A2A agent.",
+        "operationId": "get_a2a_agent",
+        "parameters": [
+          {
+            "name": "url",
+            "in": "path",
+            "description": "Agent endpoint URL (URL-encoded)",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Registered A2A agent",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/A2aAgentResponse"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "Missing or invalid admin token",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorEnvelope"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "Agent not found",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorEnvelope"
+                }
+              }
+            }
+          }
+        }
+      },
+      "post": {
+        "tags": [
+          "a2a"
+        ],
+        "summary": "Test-invoke a registered A2A agent with a text message.",
+        "description": "The agent is looked up in the in-memory registry by its registered URL, its\nendpoint is re-validated against the SSRF rules (loopback allowed, private\nnetworks blocked unless `GATEWAY_ALLOW_PRIVATE_UPSTREAMS=true`), and the\nmessage is delivered using `python_a2a` `tasks/send` with fallback to the\nGoogle A2A `message/send` JSON-RPC method. Upstream failures return `200`\nwith `ok: false` and a sanitized message (never the raw upstream body).",
+        "operationId": "invoke_a2a_agent",
+        "parameters": [
+          {
+            "name": "url",
+            "in": "path",
+            "description": "Agent endpoint URL (URL-encoded)",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/A2aInvokeRequest"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "description": "A2A agent test call result",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/A2aInvokeResponse"
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "Invalid message, timeout or agent endpoint",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorEnvelope"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "Missing or invalid admin token",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorEnvelope"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "Agent not found",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorEnvelope"
+                }
+              }
+            }
+          }
+        }
+      },
+      "delete": {
+        "tags": [
+          "a2a"
+        ],
+        "summary": "Admin removal of an A2A agent registration (equivalent to unregistering it\nthrough the public endpoint).",
+        "operationId": "delete_a2a_agent",
+        "parameters": [
+          {
+            "name": "url",
+            "in": "path",
+            "description": "Agent endpoint URL (URL-encoded)",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "204": {
+            "description": "Agent unregistered"
+          },
+          "401": {
+            "description": "Missing or invalid admin token",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorEnvelope"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "Agent not found",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorEnvelope"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/v1/a2a/status": {
+      "get": {
+        "tags": [
+          "a2a"
+        ],
+        "summary": "Admin view of registry settings, central card and agent counts.",
+        "operationId": "a2a_registry_status",
+        "responses": {
+          "200": {
+            "description": "A2A registry status",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/A2aRegistryStatusResponse"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "Missing or invalid admin token",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorEnvelope"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/v1/applications": {
+      "get": {
+        "tags": [
+          "applications"
+        ],
+        "summary": "List all applications.",
+        "operationId": "list_applications",
+        "responses": {
+          "200": {
+            "description": "Application list",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApplicationListResponse"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "Missing or invalid admin token",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorEnvelope"
+                }
+              }
+            }
+          }
+        }
+      },
+      "post": {
+        "tags": [
+          "applications"
+        ],
+        "summary": "Create an application.",
+        "operationId": "create_application",
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/CreateApplicationRequest"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "201": {
+            "description": "Application created",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApplicationResponse"
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "Validation error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorEnvelope"
+                }
+              }
+            }
+          },
+          "409": {
+            "description": "Duplicate application name",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorEnvelope"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/v1/applications/{id}": {
+      "get": {
+        "tags": [
+          "applications"
+        ],
+        "summary": "Fetch a single application.",
+        "operationId": "get_application",
+        "parameters": [
+          {
+            "name": "id",
+            "in": "path",
+            "description": "Application id",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Application",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApplicationResponse"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "Application not found",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorEnvelope"
+                }
+              }
+            }
+          }
+        }
+      },
+      "put": {
+        "tags": [
+          "applications"
+        ],
+        "summary": "Replace an application's mutable fields.",
+        "operationId": "update_application",
+        "parameters": [
+          {
+            "name": "id",
+            "in": "path",
+            "description": "Application id",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/UpdateApplicationRequest"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "description": "Application updated",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApplicationResponse"
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "Validation error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorEnvelope"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "Application not found",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorEnvelope"
+                }
+              }
+            }
+          },
+          "409": {
+            "description": "Duplicate application name",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorEnvelope"
+                }
+              }
+            }
+          }
+        }
+      },
+      "delete": {
+        "tags": [
+          "applications"
+        ],
+        "summary": "Delete an application.",
+        "operationId": "delete_application",
+        "parameters": [
+          {
+            "name": "id",
+            "in": "path",
+            "description": "Application id",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "204": {
+            "description": "Application deleted"
+          },
+          "404": {
+            "description": "Application not found",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorEnvelope"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/v1/mcp/servers": {
+      "get": {
+        "tags": [
+          "mcp"
+        ],
+        "summary": "List every registered MCP server (admin view).",
+        "operationId": "list_mcp_servers",
+        "responses": {
+          "200": {
+            "description": "MCP server list",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/McpServerListResponse"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "Missing or invalid admin token",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorEnvelope"
+                }
+              }
+            }
+          }
+        }
+      },
+      "post": {
+        "tags": [
+          "mcp"
+        ],
+        "summary": "Register an MCP server by URL, encrypt its optional bearer token, and\nattempt an initial tool discovery. Discovery failures do not fail the\nregistration; the cached tool list stays empty until a refresh succeeds.",
+        "operationId": "create_mcp_server",
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/CreateMcpServerRequest"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "201": {
+            "description": "MCP server registered",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/McpServerResponse"
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "Validation error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorEnvelope"
+                }
+              }
+            }
+          },
+          "409": {
+            "description": "Duplicate MCP server name",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorEnvelope"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/v1/mcp/servers/{id}": {
+      "get": {
+        "tags": [
+          "mcp"
+        ],
+        "summary": "Fetch a single registered MCP server.",
+        "operationId": "get_mcp_server",
+        "parameters": [
+          {
+            "name": "id",
+            "in": "path",
+            "description": "MCP server id",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "MCP server",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/McpServerResponse"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "MCP server not found",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorEnvelope"
+                }
+              }
+            }
+          }
+        }
+      },
+      "put": {
+        "tags": [
+          "mcp"
+        ],
+        "summary": "Replace an MCP server's mutable fields. Omitting `auth_token` (or sending\nan empty string) keeps the stored token. Changing the URL or token clears\ncached tools and re-runs discovery.",
+        "operationId": "update_mcp_server",
+        "parameters": [
+          {
+            "name": "id",
+            "in": "path",
+            "description": "MCP server id",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/UpdateMcpServerRequest"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "description": "MCP server updated",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/McpServerResponse"
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "Validation error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorEnvelope"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "MCP server not found",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorEnvelope"
+                }
+              }
+            }
+          },
+          "409": {
+            "description": "Duplicate MCP server name",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorEnvelope"
+                }
+              }
+            }
+          }
+        }
+      },
+      "delete": {
+        "tags": [
+          "mcp"
+        ],
+        "summary": "Delete an MCP server registration.",
+        "operationId": "delete_mcp_server",
+        "parameters": [
+          {
+            "name": "id",
+            "in": "path",
+            "description": "MCP server id",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "204": {
+            "description": "MCP server deleted"
+          },
+          "404": {
+            "description": "MCP server not found",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorEnvelope"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/v1/mcp/servers/{id}/refresh": {
+      "post": {
+        "tags": [
+          "mcp"
+        ],
+        "summary": "Re-discover the upstream MCP server's tools and persist the refreshed list.",
+        "operationId": "refresh_mcp_server_tools",
+        "parameters": [
+          {
+            "name": "id",
+            "in": "path",
+            "description": "MCP server id",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "MCP tools refreshed",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/McpServerResponse"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "MCP server not found",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorEnvelope"
+                }
+              }
+            }
+          },
+          "502": {
+            "description": "Upstream MCP server failure",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorEnvelope"
+                }
+              }
+            }
+          },
+          "504": {
+            "description": "Upstream MCP server timeout",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorEnvelope"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/v1/mcp/servers/{id}/test": {
+      "post": {
+        "tags": [
+          "mcp"
+        ],
+        "summary": "Test connectivity to a configured MCP server. Upstream failures return\n`200` with `ok: false` and a sanitized message.",
+        "operationId": "test_mcp_server",
+        "parameters": [
+          {
+            "name": "id",
+            "in": "path",
+            "description": "MCP server id",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "MCP connectivity test result",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/McpServerTestResponse"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "MCP server not found",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorEnvelope"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/v1/mcp/servers/{id}/tools/call": {
+      "post": {
+        "tags": [
+          "mcp"
+        ],
+        "summary": "Test-call a tool on a registered MCP server using its stored endpoint and\nbearer token. Upstream failures return `200` with `ok: false` and a\nsanitized message.",
+        "operationId": "call_mcp_server_tool",
+        "parameters": [
+          {
+            "name": "id",
+            "in": "path",
+            "description": "MCP server id",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/CallMcpToolRequest"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "description": "MCP tool test call result",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/McpToolCallResponse"
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "Unknown tool or invalid arguments",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorEnvelope"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "MCP server not found",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorEnvelope"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/v1/mcp/test": {
+      "post": {
+        "tags": [
+          "mcp"
+        ],
+        "summary": "Test connectivity using unsaved form values before creating or editing an\nMCP server. When `mcp_server_id` is supplied and no draft token is given,\nthe stored token of that server is reused.",
+        "operationId": "test_mcp_server_draft",
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/TestMcpServerRequest"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "description": "MCP connectivity test result",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/McpServerTestResponse"
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "Validation error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorEnvelope"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "Referenced MCP server not found",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorEnvelope"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/v1/mcp/tools": {
+      "get": {
+        "tags": [
+          "mcp"
+        ],
+        "summary": "List discovered tools across all registered MCP servers (admin view).",
+        "operationId": "list_mcp_tools",
+        "parameters": [
+          {
+            "name": "server_id",
+            "in": "query",
+            "description": "Only list tools for this MCP server id",
+            "required": false,
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "MCP tools",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/McpToolListResponse"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "Missing or invalid admin token",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorEnvelope"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/v1/organizations": {
+      "get": {
+        "tags": [
+          "organizations"
+        ],
+        "summary": "List all organizations.",
+        "operationId": "list_organizations",
+        "responses": {
+          "200": {
+            "description": "Organization list",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/OrganizationListResponse"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "Missing or invalid admin token",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorEnvelope"
+                }
+              }
+            }
+          }
+        }
+      },
+      "post": {
+        "tags": [
+          "organizations"
+        ],
+        "summary": "Create an organization.",
+        "operationId": "create_organization",
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/CreateOrganizationRequest"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "201": {
+            "description": "Organization created",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/OrganizationResponse"
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "Validation error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorEnvelope"
+                }
+              }
+            }
+          },
+          "409": {
+            "description": "Duplicate organization name or code",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorEnvelope"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/v1/organizations/{id}": {
+      "get": {
+        "tags": [
+          "organizations"
+        ],
+        "summary": "Fetch a single organization.",
+        "operationId": "get_organization",
+        "parameters": [
+          {
+            "name": "id",
+            "in": "path",
+            "description": "Organization id",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Organization",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/OrganizationResponse"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "Organization not found",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorEnvelope"
+                }
+              }
+            }
+          }
+        }
+      },
+      "put": {
+        "tags": [
+          "organizations"
+        ],
+        "summary": "Replace an organization's mutable fields.",
+        "operationId": "update_organization",
+        "parameters": [
+          {
+            "name": "id",
+            "in": "path",
+            "description": "Organization id",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/UpdateOrganizationRequest"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "description": "Organization updated",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/OrganizationResponse"
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "Validation error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorEnvelope"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "Organization not found",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorEnvelope"
+                }
+              }
+            }
+          },
+          "409": {
+            "description": "Duplicate organization name or code",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorEnvelope"
+                }
+              }
+            }
+          }
+        }
+      },
+      "delete": {
+        "tags": [
+          "organizations"
+        ],
+        "summary": "Delete an organization. Users and applications belonging to it are kept\nwith their organization reference cleared.",
+        "operationId": "delete_organization",
+        "parameters": [
+          {
+            "name": "id",
+            "in": "path",
+            "description": "Organization id",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "204": {
+            "description": "Organization deleted"
+          },
+          "404": {
+            "description": "Organization not found",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorEnvelope"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/v1/providers": {
+      "get": {
+        "tags": [
+          "providers"
+        ],
+        "summary": "List all configured providers.",
+        "operationId": "list_providers",
+        "responses": {
+          "200": {
+            "description": "Provider list",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProviderListResponse"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "Missing or invalid admin token",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorEnvelope"
+                }
+              }
+            }
+          }
+        }
+      },
+      "post": {
+        "tags": [
+          "providers"
+        ],
+        "summary": "Create a provider and encrypt its API key at rest.",
+        "operationId": "create_provider",
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/CreateProviderRequest"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "201": {
+            "description": "Provider created",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProviderResponse"
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "Validation error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorEnvelope"
+                }
+              }
+            }
+          },
+          "409": {
+            "description": "Duplicate provider name",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorEnvelope"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/v1/providers/test": {
+      "post": {
+        "tags": [
+          "providers"
+        ],
+        "summary": "Test connectivity using unsaved form values before creating or editing a\nprovider. When `provider_id` is supplied and no draft API key is given, the\nstored key of that provider is reused. Upstream failures return `200` with\n`ok: false`, an empty `models` list and a sanitized message.",
+        "operationId": "test_provider_draft",
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/TestProviderRequest"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "description": "Connectivity test result",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProviderTestResponse"
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "Validation error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorEnvelope"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "Missing or invalid admin token",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorEnvelope"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "Referenced provider not found",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorEnvelope"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/v1/providers/{id}": {
+      "get": {
+        "tags": [
+          "providers"
+        ],
+        "summary": "Fetch a single provider.",
+        "operationId": "get_provider",
+        "parameters": [
+          {
+            "name": "id",
+            "in": "path",
+            "description": "Provider id",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Provider",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProviderResponse"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "Provider not found",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorEnvelope"
+                }
+              }
+            }
+          }
+        }
+      },
+      "put": {
+        "tags": [
+          "providers"
+        ],
+        "summary": "Replace a provider's mutable fields. Omitting `api_key` (or sending an\nempty string) keeps the currently stored key.",
+        "operationId": "update_provider",
+        "parameters": [
+          {
+            "name": "id",
+            "in": "path",
+            "description": "Provider id",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/UpdateProviderRequest"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "description": "Provider updated",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProviderResponse"
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "Validation error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorEnvelope"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "Provider not found",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorEnvelope"
+                }
+              }
+            }
+          },
+          "409": {
+            "description": "Duplicate provider name",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorEnvelope"
+                }
+              }
+            }
+          }
+        }
+      },
+      "delete": {
+        "tags": [
+          "providers"
+        ],
+        "summary": "Delete a provider.",
+        "operationId": "delete_provider",
+        "parameters": [
+          {
+            "name": "id",
+            "in": "path",
+            "description": "Provider id",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "204": {
+            "description": "Provider deleted"
+          },
+          "404": {
+            "description": "Provider not found",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorEnvelope"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/v1/providers/{id}/test": {
+      "post": {
+        "tags": [
+          "providers"
+        ],
+        "summary": "Test connectivity to a configured upstream using its stored credentials.\nUpstream failures return `200` with `ok: false` and a sanitized message.",
+        "operationId": "test_provider",
+        "parameters": [
+          {
+            "name": "id",
+            "in": "path",
+            "description": "Provider id",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Connectivity test result",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProviderTestResponse"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "Provider not found",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorEnvelope"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/v1/users": {
+      "get": {
+        "tags": [
+          "users"
+        ],
+        "summary": "List all users.",
+        "operationId": "list_users",
+        "responses": {
+          "200": {
+            "description": "User list",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/UserListResponse"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "Missing or invalid admin token",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorEnvelope"
+                }
+              }
+            }
+          }
+        }
+      },
+      "post": {
+        "tags": [
+          "users"
+        ],
+        "summary": "Create a user.",
+        "operationId": "create_user",
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/CreateUserRequest"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "201": {
+            "description": "User created",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/UserResponse"
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "Validation error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorEnvelope"
+                }
+              }
+            }
+          },
+          "409": {
+            "description": "Duplicate email",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorEnvelope"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/v1/users/{id}": {
+      "get": {
+        "tags": [
+          "users"
+        ],
+        "summary": "Fetch a single user.",
+        "operationId": "get_user",
+        "parameters": [
+          {
+            "name": "id",
+            "in": "path",
+            "description": "User id",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "User",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/UserResponse"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "User not found",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorEnvelope"
+                }
+              }
+            }
+          }
+        }
+      },
+      "put": {
+        "tags": [
+          "users"
+        ],
+        "summary": "Replace a user's mutable fields.",
+        "operationId": "update_user",
+        "parameters": [
+          {
+            "name": "id",
+            "in": "path",
+            "description": "User id",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/UpdateUserRequest"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "description": "User updated",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/UserResponse"
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "Validation error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorEnvelope"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "User not found",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorEnvelope"
+                }
+              }
+            }
+          },
+          "409": {
+            "description": "Duplicate email",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorEnvelope"
+                }
+              }
+            }
+          }
+        }
+      },
+      "delete": {
+        "tags": [
+          "users"
+        ],
+        "summary": "Delete a user. Applications owned by it keep existing with the owner cleared.",
+        "operationId": "delete_user",
+        "parameters": [
+          {
+            "name": "id",
+            "in": "path",
+            "description": "User id",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "204": {
+            "description": "User deleted"
+          },
+          "404": {
+            "description": "User not found",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorEnvelope"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/healthz": {
+      "get": {
+        "tags": [
+          "system"
+        ],
+        "summary": "Liveness probe.",
+        "operationId": "health",
+        "responses": {
+          "200": {
+            "description": "Service is alive",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HealthResponse"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/registry/agents": {
+      "get": {
+        "tags": [
+          "a2a"
+        ],
+        "summary": "List all registered agent cards as a bare JSON array.",
+        "operationId": "list_registry_agents",
+        "responses": {
+          "200": {
+            "description": "Registered agent cards",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "array",
+                  "items": {
+                    "$ref": "#/components/schemas/AgentCard"
+                  }
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/registry/agents/{url}": {
+      "get": {
+        "tags": [
+          "a2a"
+        ],
+        "summary": "Fetch one registered agent card by endpoint URL.",
+        "operationId": "get_registry_agent",
+        "parameters": [
+          {
+            "name": "url",
+            "in": "path",
+            "description": "Agent endpoint URL",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Agent card",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/AgentCard"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "Agent not found",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/A2aErrorResponse"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/registry/heartbeat": {
+      "post": {
+        "tags": [
+          "a2a"
+        ],
+        "summary": "Refresh the heartbeat timestamp of a registered A2A agent.",
+        "operationId": "heartbeat_agent",
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/A2aUrlRequest"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "description": "Heartbeat accepted",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/A2aActionResult"
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "Missing URL",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/A2aActionResult"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "Agent not registered",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/A2aActionResult"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/registry/register": {
+      "post": {
+        "tags": [
+          "a2a"
+        ],
+        "summary": "Register or renew an external A2A agent card. The agent URL is the registry\nkey; re-registering an existing URL replaces the card and refreshes\n`last_seen` (matching python-a2a periodic registration behaviour).",
+        "operationId": "register_agent",
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/AgentCard"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "description": "Agent registered or renewed",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/A2aActionResult"
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "Invalid agent card",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/A2aActionResult"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/registry/unregister": {
+      "post": {
+        "tags": [
+          "a2a"
+        ],
+        "summary": "Remove an A2A agent registration by URL. Unregistering an unknown URL\nreturns `200` with `success: false`, matching the reference registry.",
+        "operationId": "unregister_agent",
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/A2aUrlRequest"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "description": "Unregistration result",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/A2aActionResult"
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "Missing URL",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/A2aActionResult"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/v1/chat/completions": {
+      "post": {
+        "tags": [
+          "gateway"
+        ],
+        "summary": "OpenAI-compatible chat completions proxy.",
+        "description": "The gateway validates the request envelope, resolves the requested model to\nan enabled provider, and delegates to the provider adapter resolved from the\nregistry. Streaming requests are returned as zero-buffer SSE; mid-stream\nupstream failures are converted into a sanitized SSE error chunk followed\nby `data: [DONE]`.",
+        "operationId": "chat_completions",
+        "requestBody": {
+          "description": "OpenAI-compatible chat completion request",
+          "content": {
+            "application/json": {
+              "schema": {},
+              "example": {
+                "messages": [
+                  {
+                    "content": "Hello",
+                    "role": "user"
+                  }
+                ],
+                "model": "deepseek-chat",
+                "stream": false
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "description": "OpenAI-compatible completion JSON, or SSE stream when `stream` is true",
+            "content": {
+              "application/json": {
+                "schema": {}
+              }
+            }
+          },
+          "400": {
+            "description": "Validation or unsupported feature error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorEnvelope"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "Missing or invalid gateway API key",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorEnvelope"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "Model is not routed to any enabled provider",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorEnvelope"
+                }
+              }
+            }
+          },
+          "429": {
+            "description": "Upstream rate limit exceeded",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorEnvelope"
+                }
+              }
+            }
+          },
+          "502": {
+            "description": "Upstream provider failure",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorEnvelope"
+                }
+              }
+            }
+          },
+          "504": {
+            "description": "Upstream provider timeout",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorEnvelope"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/v1/mcp": {
+      "post": {
+        "tags": [
+          "mcp"
+        ],
+        "summary": "Unified MCP Streamable HTTP endpoint (JSON-RPC 2.0 over HTTP POST).",
+        "description": "Supports the stateless subset needed to consume registered MCP servers:\n`initialize`, notifications, `ping`, `tools/list` (aggregated and\nnamespaced as `{server_name}__{tool_name}`) and `tools/call` (routed to the\nowning enabled upstream server). Requires a valid gateway API key.",
+        "operationId": "mcp_rpc",
+        "requestBody": {
+          "description": "JSON-RPC 2.0 MCP request",
+          "content": {
+            "application/json": {
+              "schema": {},
+              "example": {
+                "id": 1,
+                "jsonrpc": "2.0",
+                "method": "tools/list",
+                "params": {}
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "description": "JSON-RPC 2.0 response",
+            "content": {
+              "application/json": {
+                "schema": {}
+              }
+            }
+          },
+          "202": {
+            "description": "Notification accepted (no body)"
+          },
+          "400": {
+            "description": "Invalid JSON-RPC request",
+            "content": {
+              "application/json": {
+                "schema": {}
+              }
+            }
+          },
+          "401": {
+            "description": "Missing or invalid gateway API key",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorEnvelope"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/v1/mcp/servers": {
+      "get": {
+        "tags": [
+          "mcp"
+        ],
+        "summary": "List enabled MCP servers visible on the data plane. Requires a valid\ngateway API key; endpoint URLs and tokens are never returned.",
+        "operationId": "list_public_mcp_servers",
+        "responses": {
+          "200": {
+            "description": "Enabled MCP servers",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/McpServerPublicListResponse"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "Missing or invalid gateway API key",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorEnvelope"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/v1/mcp/tools": {
+      "get": {
+        "tags": [
+          "mcp"
+        ],
+        "summary": "List discovered MCP tools exposed by enabled MCP servers.",
+        "operationId": "list_public_mcp_tools",
+        "parameters": [
+          {
+            "name": "server_id",
+            "in": "query",
+            "description": "Only list tools for this MCP server id",
+            "required": false,
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Enabled MCP tools",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/McpToolListResponse"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "Missing or invalid gateway API key",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorEnvelope"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/v1/models": {
+      "get": {
+        "tags": [
+          "gateway"
+        ],
+        "summary": "List every model advertised by enabled providers.",
+        "description": "When two providers advertise the same model name, the first enabled one\n(newest first) owns it for both listing and routing.",
+        "operationId": "list_models",
+        "responses": {
+          "200": {
+            "description": "Available models",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ModelListResponse"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "Missing or invalid gateway API key",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorEnvelope"
+                }
+              }
+            }
+          }
+        }
+      }
+    }
+  },
+  "components": {
+    "schemas": {
+      "A2aActionResult": {
+        "type": "object",
+        "description": "Minimal `{ success, error? }` result used by public A2A registry actions.",
+        "required": [
+          "success"
+        ],
+        "properties": {
+          "error": {
+            "type": [
+              "string",
+              "null"
+            ],
+            "description": "Sanitized error description when `success` is `false`."
+          },
+          "success": {
+            "type": "boolean",
+            "description": "Whether the requested action succeeded."
+          }
+        }
+      },
+      "A2aAgentListResponse": {
+        "type": "object",
+        "description": "Paged list of registered A2A agents.",
+        "required": [
+          "items",
+          "total",
+          "online",
+          "offline"
+        ],
+        "properties": {
+          "items": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/A2aAgentResponse"
+            },
+            "description": "Registered agents ordered by most recent heartbeat."
+          },
+          "offline": {
+            "type": "integer",
+            "description": "Agents awaiting prune because they exceeded the TTL window.",
+            "minimum": 0
+          },
+          "online": {
+            "type": "integer",
+            "description": "Agents renewed within the TTL window.",
+            "minimum": 0
+          },
+          "total": {
+            "type": "integer",
+            "description": "Total number of registered agents.",
+            "minimum": 0
+          }
+        }
+      },
+      "A2aAgentResponse": {
+        "type": "object",
+        "description": "Runtime view of one registered A2A agent.",
+        "required": [
+          "card",
+          "registered_at",
+          "last_seen",
+          "last_seen_secs_ago",
+          "expires_in_secs",
+          "online"
+        ],
+        "properties": {
+          "card": {
+            "$ref": "#/components/schemas/AgentCard",
+            "description": "Latest agent card submitted by the external agent."
+          },
+          "expires_in_secs": {
+            "type": "integer",
+            "format": "int64",
+            "description": "Seconds remaining before the agent is considered stale.",
+            "minimum": 0
+          },
+          "last_seen": {
+            "type": "string",
+            "description": "When the agent last registered or sent a heartbeat (RFC 3339)."
+          },
+          "last_seen_secs_ago": {
+            "type": "integer",
+            "format": "int64",
+            "description": "Whole seconds elapsed since `last_seen`.",
+            "minimum": 0
+          },
+          "online": {
+            "type": "boolean",
+            "description": "Whether the agent renewed within the configured TTL window."
+          },
+          "registered_at": {
+            "type": "string",
+            "description": "When the agent URL was first registered (RFC 3339)."
+          }
+        }
+      },
+      "A2aAgentsResponse": {
+        "type": "object",
+        "description": "Google A2A demo-compatible agent list envelope (`/a2a/agents`).",
+        "required": [
+          "agents"
+        ],
+        "properties": {
+          "agents": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/AgentCard"
+            },
+            "description": "Registered agent cards."
+          }
+        }
+      },
+      "A2aErrorResponse": {
+        "type": "object",
+        "description": "Public A2A registry error body.",
+        "required": [
+          "error"
+        ],
+        "properties": {
+          "error": {
+            "type": "string",
+            "description": "Sanitized error description."
+          }
+        }
+      },
+      "A2aHealthResponse": {
+        "type": "object",
+        "description": "Health response for the A2A compatibility endpoint.",
+        "required": [
+          "status"
+        ],
+        "properties": {
+          "status": {
+            "type": "string",
+            "description": "Always `ok` when the registry is serving."
+          }
+        }
+      },
+      "A2aInvokeRequest": {
+        "type": "object",
+        "description": "Payload for test-invoking a registered A2A agent with a text message.",
+        "required": [
+          "message"
+        ],
+        "properties": {
+          "message": {
+            "type": "string",
+            "description": "Text message sent to the agent as the user turn."
+          },
+          "timeout_secs": {
+            "type": [
+              "integer",
+              "null"
+            ],
+            "format": "int64",
+            "description": "Per-request upstream timeout in seconds (1-600). Defaults to 60.",
+            "minimum": 0
+          }
+        }
+      },
+      "A2aInvokeResponse": {
+        "type": "object",
+        "description": "Result of test-invoking a registered A2A agent.",
+        "required": [
+          "ok",
+          "latency_ms",
+          "message"
+        ],
+        "properties": {
+          "latency_ms": {
+            "type": "integer",
+            "format": "int64",
+            "description": "Round-trip latency in milliseconds.",
+            "minimum": 0
+          },
+          "message": {
+            "type": "string",
+            "description": "Sanitized, human-readable result message."
+          },
+          "ok": {
+            "type": "boolean",
+            "description": "Whether the agent returned a JSON-RPC result (even if `state` is\n`failed`, the raw result is included)."
+          },
+          "reply": {
+            "type": [
+              "string",
+              "null"
+            ],
+            "description": "Text reply extracted from artifacts or message parts."
+          },
+          "result": {
+            "description": "Raw A2A task or message object when `ok` is true."
+          },
+          "state": {
+            "type": [
+              "string",
+              "null"
+            ],
+            "description": "Task state reported by the agent (`completed`, `failed`, ...), if any."
+          }
+        }
+      },
+      "A2aMetadataResponse": {
+        "type": "object",
+        "description": "Metadata advertised by the A2A compatibility endpoint.",
+        "required": [
+          "agent_type",
+          "capabilities",
+          "version"
+        ],
+        "properties": {
+          "agent_type": {
+            "type": "string",
+            "description": "Registry implementation label."
+          },
+          "capabilities": {
+            "type": "array",
+            "items": {
+              "type": "string"
+            },
+            "description": "Advertised registry capabilities."
+          },
+          "version": {
+            "type": "string",
+            "description": "Registry crate version."
+          }
+        }
+      },
+      "A2aRegistryStatusResponse": {
+        "type": "object",
+        "description": "Central A2A registry status and settings shown in the admin UI.",
+        "required": [
+          "name",
+          "description",
+          "url",
+          "registry_card",
+          "max_age_secs",
+          "prune_interval_secs",
+          "total",
+          "online",
+          "offline"
+        ],
+        "properties": {
+          "description": {
+            "type": "string",
+            "description": "Central registry description."
+          },
+          "max_age_secs": {
+            "type": "integer",
+            "format": "int64",
+            "description": "Seconds without renewal before an agent becomes inactive.",
+            "minimum": 0
+          },
+          "name": {
+            "type": "string",
+            "description": "Central registry display name."
+          },
+          "offline": {
+            "type": "integer",
+            "description": "Agents past the TTL window awaiting pruning.",
+            "minimum": 0
+          },
+          "online": {
+            "type": "integer",
+            "description": "Agents renewed within the TTL window.",
+            "minimum": 0
+          },
+          "prune_interval_secs": {
+            "type": "integer",
+            "format": "int64",
+            "description": "Interval in seconds between background prune scans.",
+            "minimum": 0
+          },
+          "registry_card": {
+            "$ref": "#/components/schemas/AgentCard",
+            "description": "Agent card published by the registry itself."
+          },
+          "total": {
+            "type": "integer",
+            "description": "Total registered agents.",
+            "minimum": 0
+          },
+          "url": {
+            "type": "string",
+            "description": "Advertised registry base URL."
+          }
+        }
+      },
+      "A2aUrlRequest": {
+        "type": "object",
+        "description": "Payload identifying a registered A2A agent by its endpoint URL.",
+        "properties": {
+          "url": {
+            "type": "string",
+            "description": "Agent endpoint URL previously submitted to `/registry/register`."
+          }
+        }
+      },
+      "AgentCard": {
+        "type": "object",
+        "description": "Agent card submitted to the A2A discovery registry.",
+        "properties": {
+          "authentication": {
+            "description": "Optional authentication hint advertised by the agent."
+          },
+          "capabilities": {
+            "type": "object",
+            "description": "Capability flags advertised by the agent.",
+            "additionalProperties": {},
+            "propertyNames": {
+              "type": "string"
+            }
+          },
+          "defaultInputModes": {
+            "type": "array",
+            "items": {
+              "type": "string"
+            },
+            "description": "Accepted input MIME modes (`defaultInputModes` in JSON)."
+          },
+          "defaultOutputModes": {
+            "type": "array",
+            "items": {
+              "type": "string"
+            },
+            "description": "Produced output MIME modes (`defaultOutputModes` in JSON)."
+          },
+          "description": {
+            "type": "string",
+            "description": "Human-readable description of the agent."
+          },
+          "documentationUrl": {
+            "type": [
+              "string",
+              "null"
+            ],
+            "description": "Optional documentation URL (`documentationUrl` in JSON)."
+          },
+          "name": {
+            "type": "string",
+            "description": "Display name advertised by the agent."
+          },
+          "preferredTransport": {
+            "type": "string",
+            "description": "Preferred transport (`preferredTransport` in JSON)."
+          },
+          "protocolVersion": {
+            "type": "string",
+            "description": "A2A protocol version (`protocolVersion` in JSON)."
+          },
+          "provider": {
+            "description": "Optional agent provider information (string or structured object)."
+          },
+          "skills": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/AgentSkill"
+            },
+            "description": "Skills exposed by the agent."
+          },
+          "url": {
+            "type": "string",
+            "description": "Agent endpoint URL. Used as the registry key and must be non-empty."
+          },
+          "version": {
+            "type": "string",
+            "description": "Agent version string."
+          }
+        }
+      },
+      "AgentSkill": {
+        "type": "object",
+        "description": "A skill advertised in an A2A agent card.",
+        "properties": {
+          "description": {
+            "type": "string",
+            "description": "Skill description."
+          },
+          "examples": {
+            "type": "array",
+            "items": {
+              "type": "string"
+            },
+            "description": "Example prompts or use cases."
+          },
+          "id": {
+            "type": "string",
+            "description": "Stable skill identifier; generated by the registry when omitted."
+          },
+          "inputModes": {
+            "type": "array",
+            "items": {
+              "type": "string"
+            },
+            "description": "Accepted input MIME modes (`inputModes` in JSON)."
+          },
+          "name": {
+            "type": "string",
+            "description": "Human-readable skill name."
+          },
+          "outputModes": {
+            "type": "array",
+            "items": {
+              "type": "string"
+            },
+            "description": "Produced output MIME modes (`outputModes` in JSON)."
+          },
+          "tags": {
+            "type": "array",
+            "items": {
+              "type": "string"
+            },
+            "description": "Free-form tags."
+          }
+        }
+      },
+      "ApplicationListResponse": {
+        "type": "object",
+        "description": "List of applications.",
+        "required": [
+          "items",
+          "total"
+        ],
+        "properties": {
+          "items": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/ApplicationResponse"
+            },
+            "description": "Applications ordered newest first."
+          },
+          "total": {
+            "type": "integer",
+            "description": "Total number of applications.",
+            "minimum": 0
+          }
+        }
+      },
+      "ApplicationResponse": {
+        "type": "object",
+        "description": "Application resource returned by the admin directory API.",
+        "required": [
+          "id",
+          "name",
+          "description",
+          "enabled",
+          "api_key_masked",
+          "provider_ids",
+          "created_at",
+          "updated_at"
+        ],
+        "properties": {
+          "api_key": {
+            "type": [
+              "string",
+              "null"
+            ],
+            "description": "Plaintext generated gateway API key. Present only in the create response."
+          },
+          "api_key_masked": {
+            "type": "string",
+            "description": "Masked hint of the generated gateway API key."
+          },
+          "created_at": {
+            "type": "string",
+            "description": "Creation timestamp (RFC 3339)."
+          },
+          "description": {
+            "type": "string",
+            "description": "Optional description."
+          },
+          "enabled": {
+            "type": "boolean",
+            "description": "Whether the application is active."
+          },
+          "id": {
+            "type": "string",
+            "description": "Stable application identifier."
+          },
+          "name": {
+            "type": "string",
+            "description": "Display name, unique case-insensitively."
+          },
+          "organization_id": {
+            "type": [
+              "string",
+              "null"
+            ],
+            "description": "Owning organization id, or `null` when unassigned."
+          },
+          "organization_name": {
+            "type": [
+              "string",
+              "null"
+            ],
+            "description": "Owning organization display name, or `null` when unassigned."
+          },
+          "owner_id": {
+            "type": [
+              "string",
+              "null"
+            ],
+            "description": "Owner user id, or `null` when unassigned."
+          },
+          "owner_name": {
+            "type": [
+              "string",
+              "null"
+            ],
+            "description": "Owner display name, or `null` when unassigned."
+          },
+          "provider_ids": {
+            "type": "array",
+            "items": {
+              "type": "string"
+            },
+            "description": "Associated provider identifiers."
+          },
+          "updated_at": {
+            "type": "string",
+            "description": "Last update timestamp (RFC 3339)."
+          }
+        }
+      },
+      "CallMcpToolRequest": {
+        "type": "object",
+        "description": "Payload for test-calling a tool on a registered MCP server.",
+        "required": [
+          "name"
+        ],
+        "properties": {
+          "arguments": {
+            "description": "JSON object with tool arguments. Omitted or null means `{}`."
+          },
+          "name": {
+            "type": "string",
+            "description": "Tool name advertised by the upstream MCP server (not namespaced)."
+          }
+        }
+      },
+      "CreateApplicationRequest": {
+        "type": "object",
+        "description": "Payload for creating an application.",
+        "required": [
+          "name"
+        ],
+        "properties": {
+          "description": {
+            "type": "string",
+            "description": "Optional description."
+          },
+          "enabled": {
+            "type": "boolean",
+            "description": "Whether the application is active. Defaults to `true`."
+          },
+          "name": {
+            "type": "string",
+            "description": "Application name, unique case-insensitively."
+          },
+          "organization_id": {
+            "type": [
+              "string",
+              "null"
+            ],
+            "description": "Optional owning organization id."
+          },
+          "owner_id": {
+            "type": [
+              "string",
+              "null"
+            ],
+            "description": "Optional owner user id."
+          },
+          "provider_ids": {
+            "type": "array",
+            "items": {
+              "type": "string"
+            },
+            "description": "Associated provider ids. At least one is required."
+          }
+        }
+      },
+      "CreateMcpServerRequest": {
+        "type": "object",
+        "description": "Payload for registering an MCP server.",
+        "required": [
+          "name",
+          "url"
+        ],
+        "properties": {
+          "auth_token": {
+            "type": [
+              "string",
+              "null"
+            ],
+            "description": "Optional upstream bearer token. Stored AES-256-GCM encrypted."
+          },
+          "description": {
+            "type": "string",
+            "description": "Optional description."
+          },
+          "enabled": {
+            "type": "boolean",
+            "description": "Whether the server is exposed on the data plane. Defaults to `true`."
+          },
+          "name": {
+            "type": "string",
+            "description": "Technical name (lowercase letters, digits and `-`), unique case-insensitively."
+          },
+          "timeout_secs": {
+            "type": "integer",
+            "format": "int64",
+            "description": "Per-request upstream timeout (1-600 seconds). Defaults to 30.",
+            "minimum": 0
+          },
+          "url": {
+            "type": "string",
+            "description": "MCP Streamable HTTP endpoint URL (http/https only)."
+          }
+        }
+      },
+      "CreateOrganizationRequest": {
+        "type": "object",
+        "description": "Payload for creating an organization.",
+        "required": [
+          "name",
+          "code"
+        ],
+        "properties": {
+          "code": {
+            "type": "string",
+            "description": "Short code (letters, digits, `-` and `_`), unique case-insensitively."
+          },
+          "description": {
+            "type": "string",
+            "description": "Optional description."
+          },
+          "enabled": {
+            "type": "boolean",
+            "description": "Whether the organization is active. Defaults to `true`."
+          },
+          "name": {
+            "type": "string",
+            "description": "Organization name, unique case-insensitively."
+          },
+          "provider_ids": {
+            "type": "array",
+            "items": {
+              "type": "string"
+            },
+            "description": "Associated provider ids. At least one is required."
+          }
+        }
+      },
+      "CreateProviderRequest": {
+        "type": "object",
+        "description": "Payload for creating a provider.",
+        "required": [
+          "name",
+          "kind",
+          "base_url"
+        ],
+        "properties": {
+          "api_key": {
+            "type": [
+              "string",
+              "null"
+            ],
+            "description": "Upstream API key. Stored AES-256-GCM encrypted; may be empty for local runtimes."
+          },
+          "base_url": {
+            "type": "string",
+            "description": "Upstream API base URL, e.g. `https://api.deepseek.com/v1`."
+          },
+          "enabled": {
+            "type": "boolean",
+            "description": "Whether the provider can receive traffic. Defaults to `true`."
+          },
+          "kind": {
+            "$ref": "#/components/schemas/ProviderKind",
+            "description": "Provider family / protocol preset."
+          },
+          "models": {
+            "type": "array",
+            "items": {
+              "type": "string"
+            },
+            "description": "Model names routed to this provider. At least one is required."
+          },
+          "name": {
+            "type": "string",
+            "description": "Display name, unique (case-insensitive)."
+          },
+          "timeout_secs": {
+            "type": "integer",
+            "format": "int64",
+            "description": "Per-request upstream timeout (1-600 seconds). Defaults to 60.",
+            "minimum": 0
+          }
+        }
+      },
+      "CreateUserRequest": {
+        "type": "object",
+        "description": "Payload for creating a user.",
+        "required": [
+          "name",
+          "email"
+        ],
+        "properties": {
+          "email": {
+            "type": "string",
+            "description": "Email address, unique case-insensitively."
+          },
+          "enabled": {
+            "type": "boolean",
+            "description": "Whether the user is active. Defaults to `true`."
+          },
+          "name": {
+            "type": "string",
+            "description": "Display name."
+          },
+          "organization_id": {
+            "type": [
+              "string",
+              "null"
+            ],
+            "description": "Optional organization membership."
+          },
+          "phone": {
+            "type": "string",
+            "description": "Optional phone number."
+          },
+          "provider_ids": {
+            "type": "array",
+            "items": {
+              "type": "string"
+            },
+            "description": "Associated provider ids. At least one is required."
+          },
+          "role": {
+            "type": "string",
+            "description": "Role label. Defaults to `成员`."
+          }
+        }
+      },
+      "ErrorBody": {
+        "type": "object",
+        "description": "OpenAI-compatible error payload.",
+        "required": [
+          "message",
+          "type",
+          "code"
+        ],
+        "properties": {
+          "code": {
+            "type": "string",
+            "description": "Machine readable error code."
+          },
+          "message": {
+            "type": "string",
+            "description": "Human readable, sanitized error message."
+          },
+          "param": {
+            "type": [
+              "string",
+              "null"
+            ],
+            "description": "Optional parameter related to the error."
+          },
+          "type": {
+            "type": "string",
+            "description": "OpenAI error type, e.g. `invalid_request_error`."
+          }
+        }
+      },
+      "ErrorEnvelope": {
+        "type": "object",
+        "description": "OpenAI-compatible error envelope.",
+        "required": [
+          "error"
+        ],
+        "properties": {
+          "error": {
+            "$ref": "#/components/schemas/ErrorBody",
+            "description": "Error details."
+          }
+        }
+      },
+      "HealthResponse": {
+        "type": "object",
+        "description": "Liveness response.",
+        "required": [
+          "status",
+          "name",
+          "version"
+        ],
+        "properties": {
+          "name": {
+            "type": "string",
+            "description": "Service name."
+          },
+          "status": {
+            "type": "string",
+            "description": "Always `ok` when the process is serving."
+          },
+          "version": {
+            "type": "string",
+            "description": "Crate version."
+          }
+        }
+      },
+      "McpServerListResponse": {
+        "type": "object",
+        "description": "List of registered MCP servers.",
+        "required": [
+          "items",
+          "total"
+        ],
+        "properties": {
+          "items": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/McpServerResponse"
+            },
+            "description": "MCP servers ordered newest first."
+          },
+          "total": {
+            "type": "integer",
+            "description": "Total number of registered MCP servers.",
+            "minimum": 0
+          }
+        }
+      },
+      "McpServerPublicListResponse": {
+        "type": "object",
+        "description": "List of enabled MCP servers visible on the data plane.",
+        "required": [
+          "items",
+          "total"
+        ],
+        "properties": {
+          "items": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/McpServerPublicResponse"
+            },
+            "description": "Enabled MCP servers ordered newest first."
+          },
+          "total": {
+            "type": "integer",
+            "description": "Total number of enabled MCP servers.",
+            "minimum": 0
+          }
+        }
+      },
+      "McpServerPublicResponse": {
+        "type": "object",
+        "description": "MCP server visible to data-plane callers (no endpoint URL or credentials).",
+        "required": [
+          "id",
+          "name",
+          "description",
+          "tool_count",
+          "created_at",
+          "updated_at"
+        ],
+        "properties": {
+          "created_at": {
+            "type": "string",
+            "description": "Creation timestamp (RFC 3339)."
+          },
+          "description": {
+            "type": "string",
+            "description": "Optional human-readable description."
+          },
+          "id": {
+            "type": "string",
+            "description": "Stable MCP server identifier."
+          },
+          "name": {
+            "type": "string",
+            "description": "Technical name used as the tool namespace prefix."
+          },
+          "tool_count": {
+            "type": "integer",
+            "description": "Number of discovered tools exposed by this server.",
+            "minimum": 0
+          },
+          "tools_refreshed_at": {
+            "type": [
+              "string",
+              "null"
+            ],
+            "description": "When tools were last discovered from the upstream server."
+          },
+          "updated_at": {
+            "type": "string",
+            "description": "Last update timestamp (RFC 3339)."
+          }
+        }
+      },
+      "McpServerResponse": {
+        "type": "object",
+        "description": "MCP (Model Context Protocol) server registered with the gateway.",
+        "required": [
+          "id",
+          "name",
+          "description",
+          "url",
+          "enabled",
+          "timeout_secs",
+          "tools",
+          "created_at",
+          "updated_at"
+        ],
+        "properties": {
+          "auth_token_masked": {
+            "type": [
+              "string",
+              "null"
+            ],
+            "description": "Masked hint of the configured bearer token, or `null` when unset."
+          },
+          "created_at": {
+            "type": "string",
+            "description": "Creation timestamp (RFC 3339)."
+          },
+          "description": {
+            "type": "string",
+            "description": "Optional human-readable description."
+          },
+          "enabled": {
+            "type": "boolean",
+            "description": "Whether the server is exposed on the data plane."
+          },
+          "id": {
+            "type": "string",
+            "description": "Stable MCP server identifier."
+          },
+          "name": {
+            "type": "string",
+            "description": "Technical name (lowercase slug) used as the tool namespace prefix."
+          },
+          "timeout_secs": {
+            "type": "integer",
+            "format": "int64",
+            "description": "Per-request upstream timeout in seconds.",
+            "minimum": 0
+          },
+          "tools": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/McpTool"
+            },
+            "description": "Last successfully discovered tools."
+          },
+          "tools_refreshed_at": {
+            "type": [
+              "string",
+              "null"
+            ],
+            "description": "When tools were last discovered from the upstream server."
+          },
+          "updated_at": {
+            "type": "string",
+            "description": "Last update timestamp (RFC 3339)."
+          },
+          "url": {
+            "type": "string",
+            "description": "Normalized MCP Streamable HTTP endpoint URL."
+          }
+        }
+      },
+      "McpServerTestResponse": {
+        "type": "object",
+        "description": "Result of testing connectivity to an MCP server.",
+        "required": [
+          "ok",
+          "latency_ms",
+          "tool_count",
+          "tools",
+          "message"
+        ],
+        "properties": {
+          "latency_ms": {
+            "type": "integer",
+            "format": "int64",
+            "description": "Round-trip latency in milliseconds.",
+            "minimum": 0
+          },
+          "message": {
+            "type": "string",
+            "description": "Sanitized, human-readable result message."
+          },
+          "ok": {
+            "type": "boolean",
+            "description": "Whether the upstream MCP handshake and tool discovery succeeded."
+          },
+          "tool_count": {
+            "type": "integer",
+            "description": "Number of tools reported by the upstream MCP server.",
+            "minimum": 0
+          },
+          "tools": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/McpTool"
+            },
+            "description": "Tool metadata reported by the upstream MCP server."
+          }
+        }
+      },
+      "McpTool": {
+        "type": "object",
+        "description": "Discovered tool metadata for an MCP (Model Context Protocol) server.",
+        "required": [
+          "name"
+        ],
+        "properties": {
+          "annotations": {
+            "description": "Optional upstream annotations (read-only / destructive hints, ...)."
+          },
+          "description": {
+            "type": "string",
+            "description": "Tool description shown in the gateway catalog."
+          },
+          "input_schema": {
+            "description": "JSON Schema describing the tool arguments."
+          },
+          "name": {
+            "type": "string",
+            "description": "Upstream tool name, unique within its MCP server."
+          },
+          "title": {
+            "type": [
+              "string",
+              "null"
+            ],
+            "description": "Optional human-readable title advertised by the server."
+          }
+        }
+      },
+      "McpToolCallResponse": {
+        "type": "object",
+        "description": "Result of test-calling a tool on a registered MCP server.",
+        "required": [
+          "ok",
+          "latency_ms",
+          "message"
+        ],
+        "properties": {
+          "latency_ms": {
+            "type": "integer",
+            "format": "int64",
+            "description": "Round-trip latency in milliseconds (including the MCP handshake).",
+            "minimum": 0
+          },
+          "message": {
+            "type": "string",
+            "description": "Sanitized, human-readable result message."
+          },
+          "ok": {
+            "type": "boolean",
+            "description": "Whether the upstream tool call completed and returned a JSON-RPC result."
+          },
+          "result": {
+            "description": "MCP `tools/call` result object when `ok` is true."
+          }
+        }
+      },
+      "McpToolListResponse": {
+        "type": "object",
+        "description": "List of discovered MCP tools.",
+        "required": [
+          "items",
+          "total"
+        ],
+        "properties": {
+          "items": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/McpToolView"
+            },
+            "description": "Tools ordered by server creation order (newest first) then discovery order."
+          },
+          "total": {
+            "type": "integer",
+            "description": "Total number of discovered tools.",
+            "minimum": 0
+          }
+        }
+      },
+      "McpToolView": {
+        "type": "object",
+        "description": "A discovered MCP tool, namespaced under its owning MCP server.",
+        "required": [
+          "server_id",
+          "server_name",
+          "name",
+          "exposed_name",
+          "description",
+          "input_schema"
+        ],
+        "properties": {
+          "annotations": {
+            "description": "Optional upstream annotations (read-only / destructive hints, ...)."
+          },
+          "description": {
+            "type": "string",
+            "description": "Tool description."
+          },
+          "exposed_name": {
+            "type": "string",
+            "description": "Namespaced tool name exposed by the gateway (`{server_name}__{name}`)."
+          },
+          "input_schema": {
+            "description": "JSON Schema describing the tool arguments."
+          },
+          "name": {
+            "type": "string",
+            "description": "Tool name advertised by the upstream MCP server."
+          },
+          "server_id": {
+            "type": "string",
+            "description": "Owning MCP server identifier."
+          },
+          "server_name": {
+            "type": "string",
+            "description": "Owning MCP server technical name."
+          },
+          "title": {
+            "type": [
+              "string",
+              "null"
+            ],
+            "description": "Optional human-readable title advertised by the tool."
+          }
+        }
+      },
+      "ModelListResponse": {
+        "type": "object",
+        "description": "OpenAI-compatible `/v1/models` response.",
+        "required": [
+          "object",
+          "data"
+        ],
+        "properties": {
+          "data": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/ModelObject"
+            },
+            "description": "Available models across enabled providers."
+          },
+          "object": {
+            "type": "string",
+            "description": "Always `list`."
+          }
+        }
+      },
+      "ModelObject": {
+        "type": "object",
+        "description": "OpenAI-compatible model object.",
+        "required": [
+          "id",
+          "object",
+          "created",
+          "owned_by"
+        ],
+        "properties": {
+          "created": {
+            "type": "integer",
+            "format": "int64",
+            "description": "Unix timestamp associated with the provider."
+          },
+          "id": {
+            "type": "string",
+            "description": "Model id clients pass as `model`."
+          },
+          "object": {
+            "type": "string",
+            "description": "Always `model`."
+          },
+          "owned_by": {
+            "type": "string",
+            "description": "Provider display name."
+          }
+        }
+      },
+      "OrganizationListResponse": {
+        "type": "object",
+        "description": "List of organizations.",
+        "required": [
+          "items",
+          "total"
+        ],
+        "properties": {
+          "items": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/OrganizationResponse"
+            },
+            "description": "Organizations ordered newest first."
+          },
+          "total": {
+            "type": "integer",
+            "description": "Total number of organizations.",
+            "minimum": 0
+          }
+        }
+      },
+      "OrganizationResponse": {
+        "type": "object",
+        "description": "Organization resource returned by the admin directory API.",
+        "required": [
+          "id",
+          "name",
+          "code",
+          "description",
+          "enabled",
+          "api_key_masked",
+          "provider_ids",
+          "created_at",
+          "updated_at"
+        ],
+        "properties": {
+          "api_key": {
+            "type": [
+              "string",
+              "null"
+            ],
+            "description": "Plaintext generated gateway API key. Present only in the create response."
+          },
+          "api_key_masked": {
+            "type": "string",
+            "description": "Hash-masked hint of the generated gateway API key."
+          },
+          "code": {
+            "type": "string",
+            "description": "Short organization code, unique case-insensitively."
+          },
+          "created_at": {
+            "type": "string",
+            "description": "Creation timestamp (RFC 3339)."
+          },
+          "description": {
+            "type": "string",
+            "description": "Optional description."
+          },
+          "enabled": {
+            "type": "boolean",
+            "description": "Whether the organization is active."
+          },
+          "id": {
+            "type": "string",
+            "description": "Stable organization identifier."
+          },
+          "name": {
+            "type": "string",
+            "description": "Display name, unique case-insensitively."
+          },
+          "provider_ids": {
+            "type": "array",
+            "items": {
+              "type": "string"
+            },
+            "description": "Associated provider identifiers."
+          },
+          "updated_at": {
+            "type": "string",
+            "description": "Last update timestamp (RFC 3339)."
+          }
+        }
+      },
+      "ProviderKind": {
+        "type": "string",
+        "description": "Supported provider families.\n\n`kind` selects the wire protocol (via [`ProviderKind::wire_protocol`]) and\nis also used by the admin UI to group providers and apply defaults.",
+        "enum": [
+          "openai",
+          "openai_compatible",
+          "anthropic",
+          "gemini",
+          "ollama"
+        ]
+      },
+      "ProviderListResponse": {
+        "type": "object",
+        "description": "Paged list of providers.",
+        "required": [
+          "items",
+          "total"
+        ],
+        "properties": {
+          "items": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/ProviderResponse"
+            },
+            "description": "Providers ordered newest first."
+          },
+          "total": {
+            "type": "integer",
+            "description": "Total number of configured providers.",
+            "minimum": 0
+          }
+        }
+      },
+      "ProviderResponse": {
+        "type": "object",
+        "description": "Provider resource returned by the admin API. The upstream API key is only\nexposed as a masked hint.",
+        "required": [
+          "id",
+          "name",
+          "kind",
+          "base_url",
+          "models",
+          "enabled",
+          "timeout_secs",
+          "created_at",
+          "updated_at"
+        ],
+        "properties": {
+          "api_key_masked": {
+            "type": [
+              "string",
+              "null"
+            ],
+            "description": "Masked API key hint, or `null` when no key is configured."
+          },
+          "base_url": {
+            "type": "string",
+            "description": "Normalized upstream base URL."
+          },
+          "created_at": {
+            "type": "string",
+            "description": "Creation timestamp (RFC 3339)."
+          },
+          "enabled": {
+            "type": "boolean",
+            "description": "Whether traffic may be routed here."
+          },
+          "id": {
+            "type": "string",
+            "description": "Stable provider identifier."
+          },
+          "kind": {
+            "$ref": "#/components/schemas/ProviderKind",
+            "description": "Provider family / protocol preset."
+          },
+          "models": {
+            "type": "array",
+            "items": {
+              "type": "string"
+            },
+            "description": "Model names routed to this provider."
+          },
+          "name": {
+            "type": "string",
+            "description": "Display name."
+          },
+          "timeout_secs": {
+            "type": "integer",
+            "format": "int64",
+            "description": "Per-request upstream timeout in seconds.",
+            "minimum": 0
+          },
+          "updated_at": {
+            "type": "string",
+            "description": "Last update timestamp (RFC 3339)."
+          }
+        }
+      },
+      "ProviderTestResponse": {
+        "type": "object",
+        "description": "Result of a lightweight upstream connectivity test.",
+        "required": [
+          "ok",
+          "latency_ms",
+          "message"
+        ],
+        "properties": {
+          "latency_ms": {
+            "type": "integer",
+            "format": "int64",
+            "description": "Round-trip latency in milliseconds.",
+            "minimum": 0
+          },
+          "message": {
+            "type": "string",
+            "description": "Sanitized, human-readable result message."
+          },
+          "model_count": {
+            "type": [
+              "integer",
+              "null"
+            ],
+            "description": "Number of models reported by the upstream, when available.",
+            "minimum": 0
+          },
+          "models": {
+            "type": "array",
+            "items": {
+              "type": "string"
+            },
+            "description": "Model names reported by the upstream, when available."
+          },
+          "ok": {
+            "type": "boolean",
+            "description": "Whether the upstream responded successfully."
+          }
+        }
+      },
+      "TestMcpServerRequest": {
+        "type": "object",
+        "description": "Payload for testing an unsaved MCP server configuration.",
+        "required": [
+          "url"
+        ],
+        "properties": {
+          "auth_token": {
+            "type": [
+              "string",
+              "null"
+            ],
+            "description": "Bearer token to test. Omit or send an empty string to reuse the stored token."
+          },
+          "mcp_server_id": {
+            "type": [
+              "string",
+              "null"
+            ],
+            "description": "Existing MCP server id whose stored token is reused when `auth_token` is omitted or empty."
+          },
+          "timeout_secs": {
+            "type": "integer",
+            "format": "int64",
+            "description": "Per-request upstream timeout (1-600 seconds). Defaults to 30.",
+            "minimum": 0
+          },
+          "url": {
+            "type": "string",
+            "description": "MCP Streamable HTTP endpoint URL (http/https only)."
+          }
+        }
+      },
+      "TestProviderRequest": {
+        "type": "object",
+        "description": "Payload for testing an unsaved provider configuration.",
+        "required": [
+          "kind",
+          "base_url"
+        ],
+        "properties": {
+          "api_key": {
+            "type": [
+              "string",
+              "null"
+            ],
+            "description": "Upstream API key to test. Omit or send an empty string for local runtimes."
+          },
+          "base_url": {
+            "type": "string",
+            "description": "Upstream API base URL."
+          },
+          "kind": {
+            "$ref": "#/components/schemas/ProviderKind",
+            "description": "Provider family / protocol preset."
+          },
+          "provider_id": {
+            "type": [
+              "string",
+              "null"
+            ],
+            "description": "Existing provider id whose stored API key is reused when `api_key` is omitted or empty."
+          },
+          "timeout_secs": {
+            "type": "integer",
+            "format": "int64",
+            "description": "Per-request upstream timeout (1-600 seconds). Defaults to 60.",
+            "minimum": 0
+          }
+        }
+      },
+      "UpdateApplicationRequest": {
+        "type": "object",
+        "description": "Payload for updating an application (full replacement of mutable fields).",
+        "required": [
+          "name"
+        ],
+        "properties": {
+          "description": {
+            "type": "string",
+            "description": "Optional description."
+          },
+          "enabled": {
+            "type": "boolean",
+            "description": "Whether the application is active."
+          },
+          "name": {
+            "type": "string",
+            "description": "Application name."
+          },
+          "organization_id": {
+            "type": [
+              "string",
+              "null"
+            ],
+            "description": "Optional owning organization id."
+          },
+          "owner_id": {
+            "type": [
+              "string",
+              "null"
+            ],
+            "description": "Optional owner user id."
+          },
+          "provider_ids": {
+            "type": "array",
+            "items": {
+              "type": "string"
+            },
+            "description": "Associated provider ids. At least one is required."
+          }
+        }
+      },
+      "UpdateMcpServerRequest": {
+        "type": "object",
+        "description": "Payload for updating an MCP server (full replacement of mutable fields).",
+        "required": [
+          "name",
+          "url"
+        ],
+        "properties": {
+          "auth_token": {
+            "type": [
+              "string",
+              "null"
+            ],
+            "description": "New upstream bearer token. Omit or send an empty string to keep the stored token."
+          },
+          "description": {
+            "type": "string",
+            "description": "Optional description."
+          },
+          "enabled": {
+            "type": "boolean",
+            "description": "Whether the server is exposed on the data plane."
+          },
+          "name": {
+            "type": "string",
+            "description": "Technical name (lowercase letters, digits and `-`)."
+          },
+          "timeout_secs": {
+            "type": "integer",
+            "format": "int64",
+            "description": "Per-request upstream timeout (1-600 seconds).",
+            "minimum": 0
+          },
+          "url": {
+            "type": "string",
+            "description": "MCP Streamable HTTP endpoint URL (http/https only)."
+          }
+        }
+      },
+      "UpdateOrganizationRequest": {
+        "type": "object",
+        "description": "Payload for updating an organization (full replacement of mutable fields).",
+        "required": [
+          "name",
+          "code"
+        ],
+        "properties": {
+          "code": {
+            "type": "string",
+            "description": "Short code."
+          },
+          "description": {
+            "type": "string",
+            "description": "Optional description."
+          },
+          "enabled": {
+            "type": "boolean",
+            "description": "Whether the organization is active."
+          },
+          "name": {
+            "type": "string",
+            "description": "Organization name."
+          },
+          "provider_ids": {
+            "type": "array",
+            "items": {
+              "type": "string"
+            },
+            "description": "Associated provider ids. At least one is required."
+          }
+        }
+      },
+      "UpdateProviderRequest": {
+        "type": "object",
+        "description": "Payload for updating a provider (full replacement of mutable fields).",
+        "required": [
+          "name",
+          "kind",
+          "base_url"
+        ],
+        "properties": {
+          "api_key": {
+            "type": [
+              "string",
+              "null"
+            ],
+            "description": "New upstream API key. Omit or send an empty string to keep the stored key."
+          },
+          "base_url": {
+            "type": "string",
+            "description": "Upstream API base URL."
+          },
+          "enabled": {
+            "type": "boolean",
+            "description": "Whether the provider can receive traffic."
+          },
+          "kind": {
+            "$ref": "#/components/schemas/ProviderKind",
+            "description": "Provider family / protocol preset."
+          },
+          "models": {
+            "type": "array",
+            "items": {
+              "type": "string"
+            },
+            "description": "Model names routed to this provider. At least one is required."
+          },
+          "name": {
+            "type": "string",
+            "description": "Display name, unique (case-insensitive)."
+          },
+          "timeout_secs": {
+            "type": "integer",
+            "format": "int64",
+            "description": "Per-request upstream timeout (1-600 seconds).",
+            "minimum": 0
+          }
+        }
+      },
+      "UpdateUserRequest": {
+        "type": "object",
+        "description": "Payload for updating a user (full replacement of mutable fields).",
+        "required": [
+          "name",
+          "email"
+        ],
+        "properties": {
+          "email": {
+            "type": "string",
+            "description": "Email address."
+          },
+          "enabled": {
+            "type": "boolean",
+            "description": "Whether the user is active."
+          },
+          "name": {
+            "type": "string",
+            "description": "Display name."
+          },
+          "organization_id": {
+            "type": [
+              "string",
+              "null"
+            ],
+            "description": "Optional organization membership."
+          },
+          "phone": {
+            "type": "string",
+            "description": "Optional phone number."
+          },
+          "provider_ids": {
+            "type": "array",
+            "items": {
+              "type": "string"
+            },
+            "description": "Associated provider ids. At least one is required."
+          },
+          "role": {
+            "type": "string",
+            "description": "Role label."
+          }
+        }
+      },
+      "UserListResponse": {
+        "type": "object",
+        "description": "List of users.",
+        "required": [
+          "items",
+          "total"
+        ],
+        "properties": {
+          "items": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/UserResponse"
+            },
+            "description": "Users ordered newest first."
+          },
+          "total": {
+            "type": "integer",
+            "description": "Total number of users.",
+            "minimum": 0
+          }
+        }
+      },
+      "UserResponse": {
+        "type": "object",
+        "description": "User (personnel) resource returned by the admin directory API.",
+        "required": [
+          "id",
+          "name",
+          "email",
+          "phone",
+          "role",
+          "enabled",
+          "api_key_masked",
+          "provider_ids",
+          "created_at",
+          "updated_at"
+        ],
+        "properties": {
+          "api_key": {
+            "type": [
+              "string",
+              "null"
+            ],
+            "description": "Plaintext generated gateway API key. Present only in the create response."
+          },
+          "api_key_masked": {
+            "type": "string",
+            "description": "Masked hint of the generated gateway API key."
+          },
+          "created_at": {
+            "type": "string",
+            "description": "Creation timestamp (RFC 3339)."
+          },
+          "email": {
+            "type": "string",
+            "description": "Email address, unique case-insensitively."
+          },
+          "enabled": {
+            "type": "boolean",
+            "description": "Whether the user is active."
+          },
+          "id": {
+            "type": "string",
+            "description": "Stable user identifier."
+          },
+          "name": {
+            "type": "string",
+            "description": "Display name."
+          },
+          "organization_id": {
+            "type": [
+              "string",
+              "null"
+            ],
+            "description": "Assigned organization id, or `null` when unassigned."
+          },
+          "organization_name": {
+            "type": [
+              "string",
+              "null"
+            ],
+            "description": "Assigned organization display name, or `null` when unassigned."
+          },
+          "phone": {
+            "type": "string",
+            "description": "Phone number."
+          },
+          "provider_ids": {
+            "type": "array",
+            "items": {
+              "type": "string"
+            },
+            "description": "Associated provider identifiers."
+          },
+          "role": {
+            "type": "string",
+            "description": "Role label."
+          },
+          "updated_at": {
+            "type": "string",
+            "description": "Last update timestamp (RFC 3339)."
+          }
+        }
+      }
+    }
+  }
+}

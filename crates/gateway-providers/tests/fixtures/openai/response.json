@@ -1,0 +1,21 @@
+{
+  "id": "chatcmpl-openai-fixture",
+  "object": "chat.completion",
+  "created": 1766000000,
+  "model": "demo-chat",
+  "choices": [
+    {
+      "index": 0,
+      "message": {
+        "role": "assistant",
+        "content": "Hello from OpenAI fixture"
+      },
+      "finish_reason": "stop"
+    }
+  ],
+  "usage": {
+    "prompt_tokens": 9,
+    "completion_tokens": 5,
+    "total_tokens": 14
+  }
+}
