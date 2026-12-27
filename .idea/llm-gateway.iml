@@ -1,0 +1,24 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<module type="EMPTY_MODULE" version="4">
+  <component name="NewModuleRootManager">
+    <content url="file://$MODULE_DIR$">
+      <sourceFolder url="file://$MODULE_DIR$/crates/gateway-auth/src" isTestSource="false" />
+      <sourceFolder url="file://$MODULE_DIR$/crates/gateway-core/src" isTestSource="false" />
+      <sourceFolder url="file://$MODULE_DIR$/crates/gateway-providers/src" isTestSource="false" />
+      <sourceFolder url="file://$MODULE_DIR$/crates/gateway-providers/tests" isTestSource="true" />
+      <sourceFolder url="file://$MODULE_DIR$/crates/gateway-proxy/src" isTestSource="false" />
+      <sourceFolder url="file://$MODULE_DIR$/crates/gateway-proxy/tests" isTestSource="true" />
+      <sourceFolder url="file://$MODULE_DIR$/crates/gateway-server/src" isTestSource="false" />
+      <sourceFolder url="file://$MODULE_DIR$/crates/gateway-storage/src" isTestSource="false" />
+      <sourceFolder url="file://$MODULE_DIR$/src" isTestSource="false" />
+      <sourceFolder url="file://$MODULE_DIR$/crates/gateway-mcp/src" isTestSource="false" />
+      <sourceFolder url="file://$MODULE_DIR$/crates/gateway-mcp/tests" isTestSource="true" />
+      <sourceFolder url="file://$MODULE_DIR$/crates/gateway-a2a/src" isTestSource="false" />
+      <sourceFolder url="file://$MODULE_DIR$/crates/gateway-a2a/tests" isTestSource="true" />
+      <excludeFolder url="file://$MODULE_DIR$/crates/gateway-storage/target" />
+      <excludeFolder url="file://$MODULE_DIR$/target" />
+    </content>
+    <orderEntry type="inheritedJdk" />
+    <orderEntry type="sourceFolder" forTests="false" />
+  </component>
+</module>
