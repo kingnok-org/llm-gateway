@@ -1,6 +1,6 @@
 # AGENTS.md
 
-> 本文件为 AI 编码代理（如 Claude Code、Cursor、Copilot 等）提供项目上下文、架构约定与开发规范。任何代理在修改本仓库前**必须先完整阅读本文件**，并阅读 `docs/PROGRESS.md` 确认当前里程碑。
+> 本文件为 AI 编码代理（如 Claude Code、Cursor、Copilot 等）提供项目上下文、架构约定与开发规范。任何代理在修改本仓库前**必须先完整阅读本文件**，并阅读 `docs/PROGRESS.md` 确认当前里程碑。社区版和企业版的文件一定要完全区分，不能夹杂在一起。
 
 ---
 

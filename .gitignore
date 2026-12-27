@@ -7,6 +7,7 @@
 .env.*
 .idea
 !.env.example
+AGENTS.md
 
 # Frontend
 frontend/node_modules
